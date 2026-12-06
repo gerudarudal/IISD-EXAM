@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IISD 퀴즈 노트</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study: calm, dense, scannable
+   IDEA a binder of lecture notes with coloured index tabs, one tab per part
+   PICTURE the tab row itself plus the open page; search turns the page into a result list
+   COLOUR white paper, near-black ink, one colour per part tab, vermilion for the core part
+   TYPE IBM Plex Sans KR for everything, JetBrains Mono for code
+   LAYOUT laptop/iPad landscape: tabs on top, sticky TOC left, page right; phone/portrait: tabs scroll, TOC folds */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121317);--paper:light-dark(#ffffff,#17181d);--ink:light-dark(#16181d,#e7e8ec);--mute:light-dark(#5b606b,#a3a7b2);--line:light-dark(#e3e5ea,#2a2c34);--soft:light-dark(#f4f5f8,#1d1f25);--code:light-dark(#f3f4f7,#1b1d23);--mark:light-dark(#ffe58a,#6b5410);--c:#16181d}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:120px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.7 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+button,input{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(3vw,16px) 0}
+.row1{display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:1240px;margin:0 auto}
+.brand{font-weight:700;font-size:20px;letter-spacing:-.02em;white-space:nowrap}
+.exam{color:var(--mute);font-size:14px;white-space:nowrap}
+.sbox{margin-left:auto;flex:1 1 260px;max-width:420px;position:relative}
+.sbox input{width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 40px 0 14px;font-size:16px;background:var(--soft);outline:none}
+.sbox input::-webkit-search-cancel-button{display:none}
+.sbox input:focus{border-color:var(--c);background:var(--paper)}
+.sbox .x{position:absolute;right:4px;top:4px;width:36px;height:36px;border:0;background:none;border-radius:8px;cursor:pointer;color:var(--mute);font-size:20px;display:none}
+.sbox.has .x{display:block}
+.tabs{display:flex;gap:6px;overflow-x:auto;max-width:1240px;margin:10px auto 0;scrollbar-width:none;scroll-snap-type:x proximity}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;scroll-snap-align:start;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;padding:8px 14px 9px;background:var(--soft);cursor:pointer;text-align:left;min-height:44px;position:relative;top:1px}
+.tab b{display:block;font-size:15px;line-height:1.3;white-space:nowrap}
+.tab small{display:block;font-size:13px;color:var(--mute);line-height:1.3;white-space:nowrap}
+.tab::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;border-radius:10px 10px 0 0;background:var(--tc)}
+.tab[aria-selected=true]{background:var(--paper);border-color:var(--line)}
+.tab[aria-selected=true] b{color:var(--tc)}
+.wrap{max-width:1240px;margin:0 auto;padding:24px max(3vw,16px) 80px;display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+@media(min-width:960px){.wrap{grid-template-columns:260px minmax(0,1fr)}.toc{position:sticky;top:130px;max-height:calc(100vh - 150px);overflow:auto}.tocd>summary{display:none}}
+.toc{font-size:14px}
+.tocd summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--soft)}
+.toc ol{list-style:none;margin:10px 0 0;padding:0;border-left:2px solid var(--line)}
+.toc li a{display:block;padding:5px 10px;text-decoration:none;color:var(--mute);border-left:2px solid transparent;margin-left:-2px;line-height:1.4}
+.toc li.l3 a{padding-left:24px;font-size:13.5px}
+.toc li a:hover,.toc li a.on{color:var(--ink);border-left-color:var(--c)}
+article{max-width:820px}
+article h1{font-size:clamp(28px,4vw,40px);line-height:1.15;letter-spacing:-.02em;margin:0 0 18px;text-wrap:balance}
+article h2{font-size:24px;line-height:1.3;letter-spacing:-.01em;margin:44px 0 12px;padding-top:14px;border-top:2px solid var(--c)}
+article h3{font-size:19px;line-height:1.35;margin:30px 0 8px}
+article h4{font-size:16.5px;margin:22px 0 6px}
+article p,article li{max-width:72ch}
+article blockquote{margin:16px 0;padding:10px 16px;background:var(--soft);border-left:4px solid var(--c);border-radius:0 10px 10px 0}
+article blockquote p{margin:6px 0}
+article hr{border:0;border-top:1px solid var(--line);margin:32px 0}
+code{font:14px/1.5 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.pre{position:relative;margin:14px 0}
+pre{overflow-x:auto;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0}
+pre code{background:none;padding:0;font-size:13.5px;overflow-wrap:normal;white-space:pre}
+.cp{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:var(--paper);border-radius:8px;font-size:13px;padding:4px 10px;cursor:pointer;min-height:32px}
+.scroll{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
+.nav{display:flex;justify-content:space-between;gap:12px;margin-top:56px;flex-wrap:wrap}
+.nav button{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;text-align:left}
+.nav button small{display:block;color:var(--mute);font-size:13px}
+.res h1{font-size:28px;margin:0 0 4px}
+.res .cnt{color:var(--mute);margin:0 0 18px}
+.hit{display:block;width:100%;text-align:left;border:1px solid var(--line);border-left:4px solid var(--tc);background:var(--paper);border-radius:10px;padding:12px 14px;margin:0 0 10px;cursor:pointer}
+.hit:hover{background:var(--soft)}
+.hit .w{font-size:13px;color:var(--mute)}
+.hit .h{font-weight:600;margin:2px 0 4px}
+.hit .s{font-size:14.5px;line-height:1.55;color:var(--mute)}
+.load{color:var(--mute);padding:40px 0}
+:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.flash{animation:fl 1.6s ease-out}
+@keyframes fl{from{background:var(--mark)}to{background:transparent}}
+@media(prefers-reduced-motion:reduce){.flash{animation:none}}
+@media(max-width:600px){.exam{display:none}.sbox{flex-basis:100%;max-width:none;margin-left:0}article h2{font-size:21px}table{font-size:13px}th,td{padding:6px 8px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row1">
+    <div class="brand">IISD 퀴즈 노트</div>
+    <div class="exam">12/8(화) 10:30 · 원형관 108호 · 18문항 30점</div>
+    <div class="sbox" id="sbox">
+      <input id="q" type="search" placeholder="전체 검색 (예: interrupt, reducer, Send)" autocomplete="off" aria-label="전체 노트 검색">
+      <button class="x" id="qx" aria-label="검색 지우기">×</button>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="파트"></nav>
+</header>
+<main class="wrap">
+  <aside class="toc" id="toc"></aside>
+  <article id="doc"><p class="load" id="load">노트를 불러오는 중…</p></article>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script>
+{
+const COL=["#55606e","#2f6fed","#0a8a8a","#e0482f","#7a4cd8","#c07f00"];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let P=[],cur=0,secs=[];
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+function plain(md){return md.replace(/```[\s\S]*?```/g,m=>m.replace(/```\w*/g,"")).replace(/[`*_>#|]/g," ").replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").replace(/\s+/g," ").trim()}
+function split(p){
+  const out=[];let head=p.title,buf=[],fence=false,hi=-1;
+  for(const ln of p.md.split("\n")){
+    if(/^\s*```/.test(ln))fence=!fence;
+    const m=!fence&&ln.match(/^(#{1,4})\s+(.*)$/);
+    if(m){out.push({p:p.id,h:head,hi,t:plain(buf.join("\n"))});head=m[2].replace(/[*`]/g,"");hi++;buf=[]}
+    else buf.push(ln);
+  }
+  out.push({p:p.id,h:head,hi,t:plain(buf.join("\n"))});
+  return out.filter(s=>s.t||s.hi>=0).map(s=>({...s,low:(s.h+" "+s.t).toLowerCase()}));
+}
+
+function tabs(){
+  $("#tabs").innerHTML=P.map(p=>`<button class="tab" role="tab" style="--tc:${COL[p.id]}" data-p="${p.id}" aria-selected="${p.id===cur}"><b>${esc(p.title)}</b><small>${esc(p.sub)}</small></button>`).join("");
+}
+
+function render(id,keep){
+  cur=id;const p=P[id];
+  document.documentElement.style.setProperty("--c",COL[id]);
+  document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",String(+t.dataset.p===id)));
+  const sel=document.querySelector(`.tab[data-p="${id}"]`);if(sel)sel.scrollIntoView({block:"nearest",inline:"nearest"});
+  const html=DOMPurify.sanitize(marked.parse(p.md,{gfm:true}));
+  const doc=$("#doc");doc.className="";
+  doc.innerHTML=html+navHtml(id);
+  doc.querySelectorAll("table").forEach(t=>{const w=document.createElement("div");w.className="scroll";t.before(w);w.append(t)});
+  doc.querySelectorAll("pre").forEach(pr=>{const w=document.createElement("div");w.className="pre";pr.before(w);w.append(pr);const b=document.createElement("button");b.className="cp";b.textContent="복사";w.append(b)});
+  doc.querySelectorAll("a[href]").forEach(a=>{const h=a.getAttribute("href");const m=h.match(/^(\d)_[^/]*\.md$/);
+    if(m){a.setAttribute("href","#part-"+m[1])}
+    else if(!/^https?:/.test(h)){const s=document.createElement("span");s.textContent=a.textContent;a.replaceWith(s)}});
+  const hs=[...doc.querySelectorAll("h1,h2,h3,h4")];
+  hs.forEach((h,i)=>h.id="h"+id+"-"+i);
+  $("#toc").innerHTML=`<details class="tocd" open><summary>목차 · ${esc(p.title)}</summary><ol>${hs.filter(h=>/H[23]/.test(h.tagName)).map(h=>`<li class="${h.tagName==="H3"?"l3":""}"><a href="#${h.id}" data-h="${h.id}">${esc(h.textContent)}</a></li>`).join("")}</ol></details>`;
+  if(innerWidth<960)$("#toc details").open=false;
+  if(location.hash!=="#part-"+id)history.replaceState(null,"","#part-"+id);
+  store.set("iisd-part",String(id));
+  if(!keep)scrollTo(0,0);
+  spy();
+}
+function navHtml(id){
+  const a=P[id-1],b=P[id+1];
+  return `<div class="nav">${a?`<button data-go="${a.id}"><small>← 이전</small>${esc(a.title)}</button>`:"<span></span>"}${b?`<button data-go="${b.id}"><small>다음 →</small>${esc(b.title)}</button>`:""}</div>`;
+}
+
+function terms(q){return q.toLowerCase().split(/\s+/).filter(Boolean)}
+function snip(text,ts){
+  const low=text.toLowerCase();let i=low.indexOf(ts[0]);if(i<0)i=0;
+  const a=Math.max(0,i-60),s=(a?"…":"")+text.slice(a,a+200)+(a+200<text.length?"…":"");
+  return hl(esc(s),ts);
+}
+function hl(html,ts){
+  for(const t of ts){const re=new RegExp("("+esc(t).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","gi");html=html.replace(/(<[^>]*>)|([^<]+)/g,(m,tag,txt)=>tag||txt.replace(re,"<mark>$1</mark>"))}
+  return html;
+}
+function search(q){
+  const ts=terms(q);
+  if(ts.join("").length<2){render(cur,true);return}
+  const hits=secs.filter(s=>ts.every(t=>s.low.includes(t))).slice(0,80);
+  $("#toc").innerHTML="";
+  const doc=$("#doc");doc.className="res";
+  doc.innerHTML=`<h1>“${esc(q)}” 검색 결과</h1><p class="cnt">${hits.length?hits.length+"개 섹션"+(hits.length===80?" (상위 80개)":""):"찾는 내용이 없어요. 영어 용어나 더 짧은 단어로 검색해 보세요."}</p>`+
+    hits.map((s,i)=>`<button class="hit" style="--tc:${COL[s.p]}" data-i="${i}"><div class="w">${esc(P[s.p].title)}</div><div class="h">${hl(esc(s.h),ts)}</div><div class="s">${snip(s.t||s.h,ts)}</div></button>`).join("");
+  doc._hits=hits;doc._ts=ts;scrollTo(0,0);
+}
+function openHit(s,ts){
+  $("#q").value="";$("#sbox").classList.remove("has");
+  render(s.p);
+  const doc=$("#doc");
+  const w=document.createTreeWalker(doc,NodeFilter.SHOW_TEXT);const nodes=[];
+  while(w.nextNode())nodes.push(w.currentNode);
+  const re=new RegExp("("+ts.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")","gi");
+  for(const n of nodes){if(!re.test(n.nodeValue))continue;re.lastIndex=0;const f=document.createDocumentFragment();let last=0;n.nodeValue.replace(re,(m,g,o)=>{f.append(n.nodeValue.slice(last,o));const mk=document.createElement("mark");mk.textContent=m;f.append(mk);last=o+m.length});f.append(n.nodeValue.slice(last));n.replaceWith(f)}
+  const h=s.hi>=0?document.getElementById("h"+s.p+"-"+s.hi):null;
+  let target=h;
+  if(h){let el=h.nextElementSibling;while(el&&!/^H[1-4]$/.test(el.tagName)){const mk=el.querySelector("mark");if(mk){target=mk;break}el=el.nextElementSibling}}
+  else target=doc.querySelector("mark");
+  if(target){target.scrollIntoView({block:"center"});(target.tagName==="MARK"?target.parentElement:target).classList.add("flash")}
+}
+
+function spy(){
+  const links=[...document.querySelectorAll("#toc a[data-h]")];if(!links.length)return;
+  let on=links[0];for(const a of links){const h=document.getElementById(a.dataset.h);if(h&&h.getBoundingClientRect().top<160)on=a}
+  links.forEach(a=>a.classList.toggle("on",a===on));
+}
+
+function fromHash(){const m=location.hash.match(/^#part-(\d)$/);return m&&P[+m[1]]?+m[1]:null}
+
+async function boot(){
+  const r=await fetch("notes.json");
+  const rd=r.body&&r.body.getReader?r.body.getReader():null;let txt="";
+  if(rd){const dec=new TextDecoder();let got=0;for(;;){const {done,value}=await rd.read();if(done)break;got+=value.length;txt+=dec.decode(value,{stream:true});$("#load").textContent=`노트를 불러오는 중… ${Math.round(got/1024)} KB`}txt+=dec.decode()}
+  else txt=await r.text();
+  P=JSON.parse(txt);secs=P.flatMap(split);
+  tabs();
+  const h=fromHash(),s=+store.get("iisd-part");
+  render(h!==null?h:(P[s]?s:0));
+}
+
+document.addEventListener("click",e=>{
+  const t=e.target.closest(".tab");if(t){$("#q").value="";$("#sbox").classList.remove("has");render(+t.dataset.p);return}
+  const g=e.target.closest("[data-go]");if(g){render(+g.dataset.go);return}
+  const hit=e.target.closest(".hit");if(hit){const d=$("#doc");openHit(d._hits[+hit.dataset.i],d._ts);return}
+  const cp=e.target.closest(".cp");if(cp){const code=cp.parentElement.querySelector("code");navigator.clipboard.writeText(code.textContent).then(()=>{cp.textContent="복사됨";setTimeout(()=>cp.textContent="복사",1400)},()=>{cp.textContent="복사 안 됨"});return}
+  const a=e.target.closest("#toc a[data-h]");if(a){e.preventDefault();const h=document.getElementById(a.dataset.h);if(h){h.scrollIntoView({block:"start"});if(innerWidth<960)a.closest("details").open=false}return}
+  const pl=e.target.closest('a[href^="#part-"]');if(pl){e.preventDefault();render(+pl.getAttribute("href").slice(6))}
+});
+let tm;
+$("#q").addEventListener("input",e=>{const v=e.target.value;$("#sbox").classList.toggle("has",!!v);clearTimeout(tm);tm=setTimeout(()=>search(v.trim()),160)});
+$("#q").addEventListener("keydown",e=>{if(e.key==="Escape"){e.target.value="";$("#sbox").classList.remove("has");render(cur,true)}});
+$("#qx").addEventListener("click",()=>{$("#q").value="";$("#sbox").classList.remove("has");render(cur,true);$("#q").focus()});
+document.addEventListener("keydown",e=>{if(e.key==="/"&&document.activeElement!==$("#q")){e.preventDefault();$("#q").focus()}});
+addEventListener("hashchange",()=>{const h=fromHash();if(h!==null&&h!==cur)render(h)});
+let raf;addEventListener("scroll",()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(spy)},{passive:true});
+boot().catch(err=>{$("#load").textContent="노트를 불러오지 못했어요: "+err.message});
+}
+</script>
+</body>
+</html>
