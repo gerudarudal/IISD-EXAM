@@ -83,6 +83,35 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
 .flash{animation:fl 1.6s ease-out}
 @keyframes fl{from{background:var(--mark)}to{background:transparent}}
 @media(prefers-reduced-motion:reduce){.flash{animation:none}}
+.lang{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.lang button{border:0;background:var(--soft);padding:0 12px;min-height:44px;cursor:pointer;font-size:14px;white-space:nowrap}
+.lang button[aria-pressed=true]{background:var(--c);color:#fff;font-weight:600}
+.ko{color:var(--mute);font-size:.92em}
+h1 .ko,h2 .ko,h3 .ko,h4 .ko{display:block;font-size:.62em;font-weight:600;letter-spacing:0;margin-top:2px}
+.toc .ko{display:block;font-size:12.5px;opacity:.85}
+th .ko,td .ko{display:block}
+article blockquote.ko-block{background:transparent;border-left:3px dashed var(--line);padding:4px 14px;margin:-6px 0 16px;color:var(--mute);font-size:.95em}
+article blockquote.ko-block::before{content:"해석";display:inline-block;font-size:11.5px;font-weight:700;color:var(--c);border:1px solid currentColor;border-radius:5px;padding:0 5px;margin:6px 0 0;line-height:1.5}
+article blockquote.tip{border-left-color:#1f9d55;background:light-dark(#eefaf2,#14241b)}
+article blockquote.warn{border-left-color:#d97706;background:light-dark(#fff6e8,#2a2013)}
+article blockquote.begin{border-left-color:#2f6fed;background:light-dark(#eef3ff,#161d2e)}
+body.en .ko{filter:blur(6px);cursor:pointer;user-select:none;transition:filter .15s}
+body.en .ko.peek{filter:none}
+body.en h1 .ko,body.en h2 .ko,body.en h3 .ko,body.en h4 .ko,body.en .toc .ko{display:none}
+body.en blockquote.ko-block{cursor:pointer}
+body.en blockquote.ko-block>*{display:none}
+body.en blockquote.ko-block::before{content:"해석 보기 (탭)"}
+body.en blockquote.ko-block.peek>*{display:block}
+body.en blockquote.ko-block.peek::before{content:"해석"}
+.mmd{margin:16px 0 4px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--paper);overflow-x:auto;text-align:center}
+.mmd svg{max-width:none;height:auto}
+.mmd.wait{color:var(--mute);font-size:14px}
+.mmd + p{font-size:14px;color:var(--mute);text-align:center;margin-top:4px}
+.gl{border:0;padding:0;background:none;font:inherit;color:inherit;cursor:help;text-decoration:underline dotted 1.5px;text-decoration-color:var(--c);text-underline-offset:3px}
+#pop{position:absolute;z-index:20;max-width:min(340px,92vw);background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:10px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.18);font-size:14.5px;line-height:1.6;display:none}
+#pop b{font-size:16px}
+#pop .k{color:var(--c);font-weight:600;margin:2px 0 6px}
+#pop button{margin-top:8px;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:4px 10px;min-height:34px;cursor:pointer;font-size:13px}
 @media(max-width:600px){.exam{display:none}.sbox{flex-basis:100%;max-width:none;margin-left:0}article h2{font-size:21px}table{font-size:13px}th,td{padding:6px 8px}}
 </style>
 </head>
@@ -92,12 +121,14 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
     <div class="brand">IISD 퀴즈 노트</div>
     <div class="exam">12/8(화) 10:30 · 원형관 108호 · 18문항 30점</div>
     <div class="sbox" id="sbox">
-      <input id="q" type="search" placeholder="전체 검색 (예: interrupt, reducer, Send)" autocomplete="off" aria-label="전체 노트 검색">
+      <input id="q" type="search" placeholder="전체 검색 (영어·한글, 예: interrupt, 라우팅)" autocomplete="off" aria-label="전체 노트 검색">
       <button class="x" id="qx" aria-label="검색 지우기">×</button>
     </div>
+    <div class="lang" role="group" aria-label="해석 표시"><button data-lang="both" aria-pressed="true">영+한</button><button data-lang="en" aria-pressed="false">영어만</button></div>
   </div>
   <nav class="tabs" id="tabs" role="tablist" aria-label="파트"></nav>
 </header>
+<div id="pop" role="dialog"></div>
 <main class="wrap">
   <aside class="toc" id="toc"></aside>
   <article id="doc"><p class="load" id="load">노트를 불러오는 중…</p></article>
@@ -106,19 +137,20 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script>
 {
-const COL=["#55606e","#2f6fed","#0a8a8a","#e0482f","#7a4cd8","#c07f00"];
+const COL=["#55606e","#2f6fed","#0a8a8a","#e0482f","#7a4cd8","#c07f00","#2e7d32"];
+let G=[],gre=null,mmdP=null,mmdN=0;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let P=[],cur=0,secs=[];
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
-function plain(md){return md.replace(/```[\s\S]*?```/g,m=>m.replace(/```\w*/g,"")).replace(/[`*_>#|]/g," ").replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").replace(/\s+/g," ").trim()}
+function plain(md){return md.replace(/```mermaid[\s\S]*?```/g," ").replace(/```[\s\S]*?```/g,m=>m.replace(/```\w*/g,"")).replace(/🇰🇷|💡|⚠️|🔰/g," ").replace(/[〔〕]/g," ").replace(/[`*>#|]/g," ").replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").replace(/\s+/g," ").trim()}
 function split(p){
   const out=[];let head=p.title,buf=[],fence=false,hi=-1;
   for(const ln of p.md.split("\n")){
     if(/^\s*```/.test(ln))fence=!fence;
     const m=!fence&&ln.match(/^(#{1,4})\s+(.*)$/);
-    if(m){out.push({p:p.id,h:head,hi,t:plain(buf.join("\n"))});head=m[2].replace(/[*`]/g,"");hi++;buf=[]}
+    if(m){out.push({p:p.id,h:head,hi,t:plain(buf.join("\n"))});head=m[2].replace(/[*`]/g,"").replace(/\s*〔(.*?)〕/g," · $1");hi++;buf=[]}
     else buf.push(ln);
   }
   out.push({p:p.id,h:head,hi,t:plain(buf.join("\n"))});
@@ -134,22 +166,101 @@ function render(id,keep){
   document.documentElement.style.setProperty("--c",COL[id]);
   document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",String(+t.dataset.p===id)));
   const sel=document.querySelector(`.tab[data-p="${id}"]`);if(sel)sel.scrollIntoView({block:"nearest",inline:"nearest"});
-  const html=DOMPurify.sanitize(marked.parse(p.md,{gfm:true}));
+  const html=DOMPurify.sanitize(koMark(marked.parse(p.md,{gfm:true,breaks:true})));
   const doc=$("#doc");doc.className="";
   doc.innerHTML=html+navHtml(id);
   doc.querySelectorAll("table").forEach(t=>{const w=document.createElement("div");w.className="scroll";t.before(w);w.append(t)});
-  doc.querySelectorAll("pre").forEach(pr=>{const w=document.createElement("div");w.className="pre";pr.before(w);w.append(pr);const b=document.createElement("button");b.className="cp";b.textContent="복사";w.append(b)});
+  doc.querySelectorAll("pre").forEach(pr=>{if(pr.querySelector("code.language-mermaid"))return;const w=document.createElement("div");w.className="pre";pr.before(w);w.append(pr);const b=document.createElement("button");b.className="cp";b.textContent="복사";w.append(b)});
   doc.querySelectorAll("a[href]").forEach(a=>{const h=a.getAttribute("href");const m=h.match(/^(\d)_[^/]*\.md$/);
     if(m){a.setAttribute("href","#part-"+m[1])}
     else if(!/^https?:/.test(h)){const s=document.createElement("span");s.textContent=a.textContent;a.replaceWith(s)}});
+  enhance(doc);
   const hs=[...doc.querySelectorAll("h1,h2,h3,h4")];
   hs.forEach((h,i)=>h.id="h"+id+"-"+i);
-  $("#toc").innerHTML=`<details class="tocd" open><summary>목차 · ${esc(p.title)}</summary><ol>${hs.filter(h=>/H[23]/.test(h.tagName)).map(h=>`<li class="${h.tagName==="H3"?"l3":""}"><a href="#${h.id}" data-h="${h.id}">${esc(h.textContent)}</a></li>`).join("")}</ol></details>`;
+  $("#toc").innerHTML=`<details class="tocd" open><summary>목차 · ${esc(p.title)}</summary><ol>${hs.filter(h=>/H[23]/.test(h.tagName)).map(h=>`<li class="${h.tagName==="H3"?"l3":""}"><a href="#${h.id}" data-h="${h.id}">${h.innerHTML}</a></li>`).join("")}</ol></details>`;
   if(innerWidth<960)$("#toc details").open=false;
   if(location.hash!=="#part-"+id)history.replaceState(null,"","#part-"+id);
   store.set("iisd-part",String(id));
   if(!keep)scrollTo(0,0);
   spy();
+}
+function koMark(html){
+  return html.split(/(<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>)/).map((seg,i)=>i%2?seg:seg.replace(/〔/g,'<span class="ko">').replace(/〕/g,"</span>")).join("");
+}
+function enhance(doc){
+  doc.querySelectorAll("blockquote").forEach(b=>{
+    const t=b.textContent.trim();
+    const first=b.querySelector("p");
+    const strip=re=>{if(!first)return;const w=document.createTreeWalker(first,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode;if(n.nodeValue.trim()){n.nodeValue=n.nodeValue.replace(re,"");break}}};
+    if(t.startsWith("🇰🇷")){b.classList.add("ko-block");strip(/^\s*🇰🇷\s*/)}
+    else if(t.startsWith("💡"))b.classList.add("tip");
+    else if(t.startsWith("⚠"))b.classList.add("warn");
+    else if(t.startsWith("🔰"))b.classList.add("begin");
+  });
+  doc.querySelectorAll("pre code.language-mermaid").forEach(c=>{
+    const d=document.createElement("div");d.className="mmd wait";d.dataset.src=c.textContent;d.textContent="다이어그램 그리는 중…";
+    c.closest("pre").replaceWith(d);
+  });
+  if(doc.querySelector(".mmd"))drawMermaid(doc);
+  linkGloss(doc);
+}
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("load failed"));document.head.append(s)})}
+function isDark(){const t=document.documentElement.dataset.theme;return t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches}
+async function drawMermaid(doc){
+  try{
+    if(!mmdP)mmdP=loadScript("https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js").then(()=>{
+      mermaid.initialize({startOnLoad:false,securityLevel:"strict",theme:isDark()?"dark":"neutral",fontFamily:'"IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif',flowchart:{htmlLabels:true,useMaxWidth:false},sequence:{useMaxWidth:false}})});
+    await mmdP;
+    for(const d of doc.querySelectorAll(".mmd.wait")){
+      if(!d.isConnected)return;
+      try{const {svg}=await mermaid.render("mmd"+(mmdN++),d.dataset.src);d.innerHTML=svg;d.classList.remove("wait")}
+      catch(e){d.classList.remove("wait");d.innerHTML="";const pre=document.createElement("pre");pre.textContent=d.dataset.src;d.append(pre);document.querySelectorAll("body>[id^=dmmd]").forEach(x=>x.remove())}
+    }
+  }catch(e){doc.querySelectorAll(".mmd.wait").forEach(d=>d.textContent="다이어그램을 불러오지 못했어요 (인터넷 연결 확인)")}
+}
+function buildGloss(){
+  const map=[];G.forEach((g,i)=>[g.term,...(g.aliases||[])].forEach(t=>{if(t&&t.length>=3)map.push([t.toLowerCase(),i])}));
+  map.sort((a,b)=>b[0].length-a[0].length);
+  G._m=new Map(map);
+  if(map.length)gre=new RegExp("(?<![A-Za-z0-9_])("+map.map(m=>m[0].replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")(?![A-Za-z0-9_])","gi");
+}
+const SKIP=["PRE","CODE","H1","H2","H3","H4","A","BUTTON","MARK","TH"];
+function linkGloss(doc){
+  if(!gre||cur===6)return;
+  let seen=new Set();
+  for(const block of [...doc.children]){
+    if(block.tagName==="H2")seen=new Set();
+    if(SKIP.includes(block.tagName)||block.classList.contains("ko-block")||block.classList.contains("mmd")||block.classList.contains("nav"))continue;
+    const w=document.createTreeWalker(block,NodeFilter.SHOW_TEXT,{acceptNode(n){for(let e=n.parentElement;e&&e!==doc;e=e.parentElement){if(SKIP.includes(e.tagName)||e.classList.contains("ko")||e.classList.contains("ko-block")||e.classList.contains("mmd"))return NodeFilter.FILTER_REJECT}return NodeFilter.FILTER_ACCEPT}});
+    const nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+    for(const n of nodes){
+      gre.lastIndex=0;const v=n.nodeValue;let m,last=0,f=null;
+      while((m=gre.exec(v))){const gi=G._m.get(m[1].toLowerCase());if(gi===undefined||seen.has(gi)||(G[gi].cs&&m[1]!==G[gi].term))continue;seen.add(gi);
+        f=f||document.createDocumentFragment();f.append(v.slice(last,m.index));
+        const b=document.createElement("button");b.className="gl";b.dataset.g=gi;b.textContent=m[1];f.append(b);last=m.index+m[1].length}
+      if(f){f.append(v.slice(last));n.replaceWith(f)}
+    }
+  }
+}
+function showPop(btn){
+  const g=G[+btn.dataset.g],pop=$("#pop");
+  pop.innerHTML=`<b>${esc(g.term)}</b><div class="k">${esc(g.ko)}</div><div>${esc(g.easy)}</div><button data-gt="${esc(g.term)}">용어 사전에서 보기</button>`;
+  pop.style.display="block";
+  const r=btn.getBoundingClientRect(),pw=pop.offsetWidth;
+  pop.style.left=Math.max(8,Math.min(scrollX+r.left,scrollX+innerWidth-pw-8))+"px";
+  pop.style.top=(scrollY+r.bottom+6)+"px";
+}
+function hidePop(){$("#pop").style.display="none"}
+function openTerm(term){
+  render(6);const low=term.toLowerCase();
+  const s=[...document.querySelectorAll("#doc td strong")].find(x=>x.textContent.trim().toLowerCase()===low);
+  if(s){const tr=s.closest("tr");tr.scrollIntoView({block:"center"});tr.classList.add("flash")}
+}
+function setLang(l){
+  document.body.classList.toggle("en",l==="en");
+  document.querySelectorAll(".lang button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.lang===l)));
+  document.querySelectorAll(".peek").forEach(e=>e.classList.remove("peek"));
+  store.set("iisd-lang",l);
 }
 function navHtml(id){
   const a=P[id-1],b=P[id+1];
@@ -204,13 +315,18 @@ async function boot(){
   const rd=r.body&&r.body.getReader?r.body.getReader():null;let txt="";
   if(rd){const dec=new TextDecoder();let got=0;for(;;){const {done,value}=await rd.read();if(done)break;got+=value.length;txt+=dec.decode(value,{stream:true});$("#load").textContent=`노트를 불러오는 중… ${Math.round(got/1024)} KB`}txt+=dec.decode()}
   else txt=await r.text();
-  P=JSON.parse(txt);secs=P.flatMap(split);
-  tabs();
+  const data=JSON.parse(txt);P=data.parts;G=data.glossary||[];buildGloss();secs=P.flatMap(split);
+  tabs();setLang(store.get("iisd-lang")||"both");
   const h=fromHash(),s=+store.get("iisd-part");
   render(h!==null?h:(P[s]?s:0));
 }
 
 document.addEventListener("click",e=>{
+  const gl=e.target.closest(".gl");if(gl){showPop(gl);return}
+  const gt=e.target.closest("[data-gt]");if(gt){hidePop();$("#q").value="";$("#sbox").classList.remove("has");openTerm(gt.dataset.gt);return}
+  if(!e.target.closest("#pop"))hidePop();
+  const lb=e.target.closest(".lang button");if(lb){setLang(lb.dataset.lang);return}
+  if(document.body.classList.contains("en")){const k=e.target.closest(".ko,blockquote.ko-block");if(k){k.classList.toggle("peek");return}}
   const t=e.target.closest(".tab");if(t){$("#q").value="";$("#sbox").classList.remove("has");render(+t.dataset.p);return}
   const g=e.target.closest("[data-go]");if(g){render(+g.dataset.go);return}
   const hit=e.target.closest(".hit");if(hit){const d=$("#doc");openHit(d._hits[+hit.dataset.i],d._ts);return}
@@ -222,7 +338,7 @@ let tm;
 $("#q").addEventListener("input",e=>{const v=e.target.value;$("#sbox").classList.toggle("has",!!v);clearTimeout(tm);tm=setTimeout(()=>search(v.trim()),160)});
 $("#q").addEventListener("keydown",e=>{if(e.key==="Escape"){e.target.value="";$("#sbox").classList.remove("has");render(cur,true)}});
 $("#qx").addEventListener("click",()=>{$("#q").value="";$("#sbox").classList.remove("has");render(cur,true);$("#q").focus()});
-document.addEventListener("keydown",e=>{if(e.key==="/"&&document.activeElement!==$("#q")){e.preventDefault();$("#q").focus()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")hidePop();if(e.key==="/"&&document.activeElement!==$("#q")){e.preventDefault();$("#q").focus()}});
 addEventListener("hashchange",()=>{const h=fromHash();if(h!==null&&h!==cur)render(h)});
 let raf;addEventListener("scroll",()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(spy)},{passive:true});
 boot().catch(err=>{$("#load").textContent="노트를 불러오지 못했어요: "+err.message});
