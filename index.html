@@ -311,11 +311,11 @@ function spy(){
 function fromHash(){const m=location.hash.match(/^#part-(\d)$/);return m&&P[+m[1]]?+m[1]:null}
 
 async function boot(){
-  const r=await fetch("notes.json");
+  const r=await fetch("notes.json",{cache:"no-cache"});
   const rd=r.body&&r.body.getReader?r.body.getReader():null;let txt="";
   if(rd){const dec=new TextDecoder();let got=0;for(;;){const {done,value}=await rd.read();if(done)break;got+=value.length;txt+=dec.decode(value,{stream:true});$("#load").textContent=`노트를 불러오는 중… ${Math.round(got/1024)} KB`}txt+=dec.decode()}
   else txt=await r.text();
-  const data=JSON.parse(txt);P=data.parts;G=data.glossary||[];buildGloss();secs=P.flatMap(split);
+  let data=JSON.parse(txt);if(Array.isArray(data))data={parts:data};P=data.parts;G=data.glossary||[];buildGloss();secs=P.flatMap(split);
   tabs();setLang(store.get("iisd-lang")||"both");
   const h=fromHash(),s=+store.get("iisd-part");
   render(h!==null?h:(P[s]?s:0));
