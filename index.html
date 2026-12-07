@@ -302,7 +302,7 @@ function linkGloss(doc){
       gre.lastIndex=0;const v=n.nodeValue;let m,last=0,f=null;
       while((m=gre.exec(v))){const gi=G._m.get(m[1].toLowerCase());if(gi===undefined||seen.has(gi)||(G[gi].cs&&m[1]!==G[gi].term))continue;seen.add(gi);
         f=f||document.createDocumentFragment();f.append(v.slice(last,m.index));
-        const b=document.createElement("button");b.className="gl";b.dataset.g=gi;b.textContent=m[1];f.append(b);last=m.index+m[1].length}
+        const b=document.createElement("span");b.className="gl";b.setAttribute("role","button");b.tabIndex=0;b.dataset.g=gi;b.textContent=m[1];f.append(b);last=m.index+m[1].length}
       if(f){f.append(v.slice(last));n.replaceWith(f)}
     }
   }
@@ -405,7 +405,7 @@ let tm;
 $("#q").addEventListener("input",e=>{const v=e.target.value;$("#sbox").classList.toggle("has",!!v);clearTimeout(tm);tm=setTimeout(()=>search(v.trim()),160)});
 $("#q").addEventListener("keydown",e=>{if(e.key==="Escape"){e.target.value="";$("#sbox").classList.remove("has");render(cur,true)}});
 $("#qx").addEventListener("click",()=>{$("#q").value="";$("#sbox").classList.remove("has");render(cur,true);$("#q").focus()});
-document.addEventListener("keydown",e=>{if(e.key==="Escape")hidePop();if(e.key==="/"&&document.activeElement!==$("#q")){e.preventDefault();$("#q").focus()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")hidePop();if((e.key==="Enter"||e.key===" ")&&e.target.classList&&e.target.classList.contains("gl")){e.preventDefault();showPop(e.target);return}if(e.key==="/"&&document.activeElement!==$("#q")){e.preventDefault();$("#q").focus()}});
 addEventListener("hashchange",()=>{const h=fromHash();if(h!==null&&h!==cur)render(h)});
 let raf;addEventListener("scroll",()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(spy)},{passive:true});
 // ---- 줄긋기 (pen highlights), saved per part in localStorage ----
@@ -486,7 +486,7 @@ docEl.addEventListener("pointerdown",e=>{
   if(e.pointerType==="mouse"&&e.button!==0)return;
   if(e.target.closest(".nav,.cp"))return;
   hlIndex();const p=posAt(e.clientX,e.clientY);
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:p,b:p,moved:false,raf:0};
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:p,b:p,moved:false,raf:0,pt:e.pointerType,el:e.target};
   if(e.pointerType==="mouse")e.preventDefault();
 });
 docEl.addEventListener("pointermove",e=>{
@@ -506,7 +506,8 @@ function endDrag(e,cancel){
     if(penC==="er"){const before=list.length;HL[cur]=list.filter(h=>!(h._r&&h._r[0]<t&&h._r[1]>s));if(HL[cur].length<before)hint("지웠어요",1500)}
     else{HL[cur]=list.filter(h=>!(h.c===penC&&h._r&&h._r[0]>=s&&h._r[1]<=t));HL[cur].push({s,c:penC,t:idx.text.slice(s,t)})}
   }else{
-    const p=d.a,hit=list.find(h=>h._r&&h._r[0]<=p&&p<h._r[1]);if(!hit)return;
+    const p=d.a,hit=list.find(h=>h._r&&h._r[0]<=p&&p<h._r[1]);
+    if(!hit){const g=d.pt==="pen"&&d.el&&d.el.closest(".gl");if(g){showPop(g);swallow=true;setTimeout(()=>swallow=false,400)}return}
     HL[cur]=list.filter(h=>h!==hit);hint("지웠어요",1500);
   }
   if(!HL[cur].length)delete HL[cur];
