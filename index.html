@@ -131,17 +131,13 @@ body.en blockquote.ko-block.peek::before{content:"번역"}
 .hljs-title,.hljs-title\.function_,.hljs-title\.class_{color:light-dark(#1d4ed8,#8ab4ff)}
 .hljs-meta{color:light-dark(#be185d,#f39ac6)}
 .hljs-params{color:inherit}
-::highlight(hl-y){background-color:light-dark(#ffe066b0,#c9a20066)}
-::highlight(hl-g){background-color:light-dark(#8fe39ab0,#2e9d4a70)}
-::highlight(hl-p){background-color:light-dark(#ffb1cbb8,#d0336f70)}
-::highlight(hl-pvy){background-color:light-dark(#ffe06670,#c9a20044)}
-::highlight(hl-pvg){background-color:light-dark(#8fe39a70,#2e9d4a44)}
-::highlight(hl-pvp){background-color:light-dark(#ffb1cb78,#d0336f44)}
-::highlight(hl-pver){background-color:light-dark(#c9ccd4,#4a4d57);color:light-dark(#8a8f99,#9aa0ab)}
-mark.hlw{color:inherit;border-radius:2px}
-mark.hlw.y{background:light-dark(#ffe066b0,#c9a20066)}
-mark.hlw.g{background:light-dark(#8fe39ab0,#2e9d4a70)}
-mark.hlw.p{background:light-dark(#ffb1cbb8,#d0336f70)}
+#doc{position:relative}
+#hlLayer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2}
+#hlLayer i{position:absolute;border-radius:3px}
+#hlLayer.lt{mix-blend-mode:multiply}#hlLayer.dk{mix-blend-mode:screen}
+#hlLayer.lt .y{background:#ffe45c}#hlLayer.lt .g{background:#a3e9ab}#hlLayer.lt .p{background:#ffbad2}#hlLayer.lt .er{background:#c9ccd4}
+#hlLayer.dk .y{background:#6e5c00}#hlLayer.dk .g{background:#1d6a33}#hlLayer.dk .p{background:#7b2449}#hlLayer.dk .er{background:#3a3d46}
+#hlLayer .pv{opacity:.55}
 body.pen #doc{touch-action:pan-y;-webkit-touch-callout:none;cursor:crosshair}
 main.wrap{padding-bottom:84px}
 #pen{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:15;display:flex;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:5px;box-shadow:0 6px 22px rgba(0,0,0,.16)}
@@ -424,7 +420,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")hidePop();if((e.key=
 addEventListener("hashchange",()=>{const h=fromHash();if(h!==null&&h!==cur)render(h)});
 let raf;addEventListener("scroll",()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(spy)},{passive:true});
 // ---- 줄긋기 (pen highlights), saved per part in localStorage ----
-const HLK="iisd-hl-v1",hasHA=!!(window.CSS&&CSS.highlights&&window.Highlight),WORD=/[\p{L}\p{N}_]/u;
+const HLK="iisd-hl-v1",WORD=/[\p{L}\p{N}_]/u;
 let HL={};try{HL=JSON.parse(store.get(HLK)||"{}")||{}}catch(e){HL={}}
 let penC=store.get("iisd-penc")||"y",idx=null,drag=null,swallow=false,hintT;
 const docEl=$("#doc"),penOn=()=>document.body.classList.contains("pen");
@@ -467,25 +463,46 @@ function resolve(h){
   return best<0?null:[best,best+L];
 }
 function hlSave(){store.set(HLK,JSON.stringify(HL,(k,v)=>k==="_r"?undefined:v))}
-function wrapRange(s,e,c){
-  const segs=[];idx.nodes.forEach((t,i)=>{const st=idx.starts[i],a=Math.max(s-st,0),b=Math.min(e-st,t.nodeValue.length);if(a<b&&t.nodeValue.slice(a,b).trim())segs.push([t,a,b])});
-  for(const [t,a,b] of segs){let x=t;if(a>0)x=x.splitText(a);if(b-a<x.nodeValue.length)x.splitText(b-a);const m=document.createElement("mark");m.className="hlw "+c;x.replaceWith(m);m.append(x)}
+let hlBars=[],hlPv=null,hlRaf=0;
+function hlLayer(){let l=$("#hlLayer");if(!l){l=document.createElement("div");l.id="hlLayer";l.setAttribute("aria-hidden","true");docEl.prepend(l)}l.className=isDark()?"dk":"lt";return l}
+function barRects(s,e){
+  // text-only rects (element boxes excluded), slightly shorter than the line so lines stay apart
+  const out=[],dr=docEl.getBoundingClientRect();
+  idx.nodes.forEach((t,i)=>{const st=idx.starts[i],a=Math.max(s-st,0),b=Math.min(e-st,t.nodeValue.length);if(a>=b||!t.isConnected)return;
+    const r=document.createRange();r.setStart(t,a);r.setEnd(t,b);
+    for(const q of r.getClientRects()){if(q.width<1||q.height<1)continue;
+      const top=q.top-dr.top+q.height*.16,h=q.height*.72,left=q.left-dr.left;
+      const last=out[out.length-1];
+      if(last&&Math.abs(last.t-top)<2&&left-(last.l+last.w)<4&&left>=last.l)last.w=Math.max(last.w,left+q.width-last.l);
+      else out.push({t:top,l:left,w:q.width,h})}
+  });
+  return out;
 }
+function drawHL(){
+  hlRaf=0;if(docEl.classList.contains("res")||!idx)return;
+  const l=hlLayer();let html="";
+  const add=(s,e,c,pv)=>{for(const q of barRects(s,e))html+=`<i class="${c}${pv?" pv":""}" style="top:${q.t.toFixed(1)}px;left:${(q.l-1).toFixed(1)}px;width:${(q.w+2).toFixed(1)}px;height:${q.h.toFixed(1)}px"></i>`};
+  hlBars.forEach(([s,e,c])=>add(s,e,c,false));
+  if(hlPv)add(hlPv[0],hlPv[1],hlPv[2],true);
+  l.innerHTML=html;
+}
+function redrawHL(){if(!hlRaf)hlRaf=requestAnimationFrame(drawHL)}
 function paintHL(){
-  if(hasHA)["hl-y","hl-g","hl-p"].forEach(k=>CSS.highlights.delete(k));
-  if(!P||docEl.classList.contains("res"))return;
-  if(!hasHA){const ms=docEl.querySelectorAll("mark.hlw");ms.forEach(m=>{const p=m.parentNode;m.replaceWith(...m.childNodes);p.normalize()})}
-  hlIndex();const list=HL[cur]||[],by={y:[],g:[],p:[]};
-  list.forEach(h=>{h._r=resolve(h);if(h._r&&by[h.c])by[h.c].push(h._r)});
-  if(hasHA){for(const k in by)if(by[k].length)CSS.highlights.set("hl-"+k,new Highlight(...by[k].map(([s,e])=>mkRange(s,e))))}
-  else{for(const k in by)for(const [s,e] of by[k]){wrapRange(s,e,k);hlIndex()}}
+  hlBars=[];hlPv=null;
+  if(docEl.classList.contains("res")){const l=$("#hlLayer");if(l)l.remove();return}
+  hlIndex();const list=HL[cur]||[];
+  list.forEach(h=>{h._r=resolve(h);if(h._r)hlBars.push([h._r[0],h._r[1],h.c])});
+  drawHL();
 }
 function preview(){
-  if(!hasHA||!drag)return;["hl-pvy","hl-pvg","hl-pvp","hl-pver"].forEach(k=>CSS.highlights.delete(k));
-  if(drag.a==null||drag.b==null)return;const [s,e]=snap(drag.a,drag.b);
-  if(e>s)CSS.highlights.set("hl-pv"+penC,new Highlight(mkRange(s,e)));
+  if(!drag)return;hlPv=null;
+  if(drag.a!=null&&drag.b!=null){const [s,e]=snap(drag.a,drag.b);if(e>s)hlPv=[s,e,penC]}
+  drawHL();
 }
-function clearPreview(){if(hasHA)["hl-pvy","hl-pvg","hl-pvp","hl-pver"].forEach(k=>CSS.highlights.delete(k))}
+function clearPreview(){if(hlPv){hlPv=null;drawHL()}}
+new ResizeObserver(redrawHL).observe(docEl);
+document.addEventListener("scroll",e=>{if(e.target!==document&&docEl.contains(e.target))redrawHL()},true);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",redrawHL);
 function hint(msg,ms){const h=$("#penhint");h.textContent=msg;h.classList.add("on");clearTimeout(hintT);hintT=setTimeout(()=>h.classList.remove("on"),ms||3500)}
 function penUI(){
   document.querySelectorAll("#pen [data-pc]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.pc===penC)));
