@@ -154,6 +154,20 @@ body.pen #pen .sw{display:flex}
 #penhint{display:none;font-size:12.5px;line-height:1.4;color:var(--mute);max-width:240px;padding:0 6px 0 10px}
 #penhint.on{display:block}
 @media(max-width:600px){#pen button{width:40px;height:40px}#penhint{max-width:150px;font-size:12px}}
+.qx{position:relative}
+.ox{float:right;display:inline-flex;gap:6px;margin:0 0 4px 10px;position:relative;z-index:1}
+.ox button{width:40px;height:34px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);font:700 16px/1 "IBM Plex Sans KR",system-ui,sans-serif;cursor:pointer;color:var(--mute);padding:0}
+.ox button[data-ox=o][aria-pressed=true]{background:#1f9d55;border-color:#1f9d55;color:#fff}
+.ox button[data-ox=x][aria-pressed=true]{background:#d93a2b;border-color:#d93a2b;color:#fff}
+h3 .ox,h4 .ox{margin-top:2px}
+.oxm{display:none;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font:700 14px/1 system-ui,sans-serif;margin-right:6px;vertical-align:2px;color:#fff}
+.qx.o .oxm{display:inline-flex;background:#1f9d55}
+.qx.x .oxm{display:inline-flex;background:#d93a2b}
+.qx.o .oxl{color:#1f9d55}
+.qx.x .oxl{color:#d93a2b}
+.qx.x .oxl{text-decoration:line-through 2px}
+.oxsum{font-size:14px;color:var(--mute);margin:-4px 0 12px}
+.oxsum b.o{color:#1f9d55}.oxsum b.x{color:#d93a2b}
 @media(max-width:600px){.exam{display:none}.sbox{flex-basis:100%;max-width:none;margin-left:0}article h2{font-size:21px}table{font-size:13px}th,td{padding:6px 8px}}
 </style>
 </head>
@@ -218,6 +232,7 @@ function render(id,keep){
     if(m){a.setAttribute("href","#part-"+m[1])}
     else if(!/^https?:/.test(h)){const s=document.createElement("span");s.textContent=a.textContent;a.replaceWith(s)}});
   enhance(doc);
+  addOX(doc,id);
   const hs=[...doc.querySelectorAll("h1,h2,h3,h4")];
   hs.forEach((h,i)=>h.id="h"+id+"-"+i);
   $("#toc").innerHTML=`<details class="tocd" open><summary>목차 · ${esc(p.title)}</summary><ol>${hs.filter(h=>/H[23]/.test(h.tagName)).map(h=>`<li class="${h.tagName==="H3"?"l3":""}"><a href="#${h.id}" data-h="${h.id}">${h.innerHTML}</a></li>`).join("")}</ol></details>`;
@@ -415,7 +430,7 @@ let penC=store.get("iisd-penc")||"y",idx=null,drag=null,swallow=false,hintT;
 const docEl=$("#doc"),penOn=()=>document.body.classList.contains("pen");
 function hlIndex(){
   const nodes=[],starts=[],map=new Map(),parts=[];let n=0;
-  const w=document.createTreeWalker(docEl,NodeFilter.SHOW_TEXT,{acceptNode:t=>t.parentElement.closest(".mmd,.cp,.nav,svg")?2:1});
+  const w=document.createTreeWalker(docEl,NodeFilter.SHOW_TEXT,{acceptNode:t=>t.parentElement.closest(".mmd,.cp,.nav,svg,.ox,.oxm,#oxsum")?2:1});
   while(w.nextNode()){const t=w.currentNode;nodes.push(t);starts.push(n);map.set(t,n);n+=t.nodeValue.length;parts.push(t.nodeValue)}
   return idx={nodes,starts,map,text:parts.join(""),len:n};
 }
@@ -484,7 +499,7 @@ function setPen(on){
 docEl.addEventListener("pointerdown",e=>{
   if(!penOn()||docEl.classList.contains("res")||!e.isPrimary)return;
   if(e.pointerType==="mouse"&&e.button!==0)return;
-  if(e.target.closest(".nav,.cp"))return;
+  if(e.target.closest(".nav,.cp,.ox"))return;
   hlIndex();const p=posAt(e.clientX,e.clientY);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:p,b:p,moved:false,raf:0,pt:e.pointerType,el:e.target};
   if(e.pointerType==="mouse")e.preventDefault();
@@ -517,7 +532,7 @@ function endDrag(e,cancel){
 docEl.addEventListener("pointerup",e=>endDrag(e,false));
 docEl.addEventListener("pointercancel",e=>endDrag(e,true));
 const stylus=e=>[...e.touches].some(t=>t.touchType==="stylus");
-["touchstart","touchmove"].forEach(ev=>docEl.addEventListener(ev,e=>{if(penOn()&&stylus(e))e.preventDefault()},{passive:false}));
+["touchstart","touchmove"].forEach(ev=>docEl.addEventListener(ev,e=>{if(penOn()&&stylus(e)&&!e.target.closest(".ox"))e.preventDefault()},{passive:false}));
 docEl.addEventListener("selectstart",e=>{if(penOn())e.preventDefault()});
 document.addEventListener("click",e=>{if(swallow&&docEl.contains(e.target)){swallow=false;e.preventDefault();e.stopPropagation()}},true);
 const penBar=document.createElement("div");penBar.id="pen";penBar.setAttribute("role","toolbar");penBar.setAttribute("aria-label","줄긋기");
@@ -532,6 +547,52 @@ penBar.addEventListener("click",e=>{
   penC=c;store.set("iisd-penc",c);penUI();hint(c==="er"?"지우개: 지울 곳 위로 긋기":"색 바꿨어요",1500);
 });
 penUI();
+// ---- O/X marks on quiz questions, saved in localStorage ----
+const OXK="iisd-ox-v1";let OX={};try{OX=JSON.parse(store.get(OXK)||"{}")||{}}catch(e){OX={}}
+const QRE=/^(Q\d*|\d{1,2})(?=[\s.()]|$)/;
+function quizEls(doc){
+  const out=[];
+  doc.querySelectorAll("#doc > p, #doc > h3, #doc > h4").forEach(el=>{
+    let lab=null,lbl=null;
+    if(el.tagName==="P"){
+      let f=el.firstChild;while(f&&f.nodeType===3&&!f.nodeValue.trim())f=f.nextSibling;
+      if(f&&f.nodeName==="STRONG"){const m=f.textContent.trim().match(QRE);if(m){lab=m[1];lbl=f}}
+    }else{
+      const t=el.firstChild&&el.firstChild.nodeType===3?el.firstChild:null;
+      const m=t&&t.nodeValue.trim().match(/^(Q\d+)\./);if(m){lab=m[1];
+        const i=t.nodeValue.indexOf(m[1]);const r=t.splitText(i);r.splitText(m[1].length);lbl=document.createElement("span");r.replaceWith(lbl);lbl.append(r)}
+    }
+    if(lab)out.push([el,lab,lbl]);
+  });
+  return out;
+}
+function addOX(doc,id){
+  const qs=quizEls(doc);
+  qs.forEach(([el,lab,lbl],i)=>{
+    const key=id+":"+i+":"+lab;el.classList.add("qx");el.dataset.ox=key;lbl.classList.add("oxl");
+    const m=document.createElement("span");m.className="oxm";m.setAttribute("aria-hidden","true");lbl.before(m);
+    const g=document.createElement("span");g.className="ox";g.setAttribute("role","group");g.setAttribute("aria-label",lab+" 채점");
+    g.innerHTML='<button data-ox="o" aria-label="맞음">O</button><button data-ox="x" aria-label="틀림">X</button>';
+    el.prepend(g);
+  });
+  if(qs.length){const s=document.createElement("p");s.className="oxsum";s.id="oxsum";doc.querySelector("h1")?.after(s)}
+  paintOX(doc);
+}
+function paintOX(doc){
+  let o=0,x=0;
+  doc.querySelectorAll(".qx").forEach(el=>{const v=OX[el.dataset.ox]||"";el.classList.toggle("o",v==="o");el.classList.toggle("x",v==="x");
+    el.querySelector(".oxm").textContent=v==="o"?"O":v==="x"?"X":"";
+    el.querySelectorAll(".ox button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.ox===v)));
+    if(v==="o")o++;else if(v==="x")x++});
+  const s=doc.querySelector("#oxsum"),n=doc.querySelectorAll(".qx").length;
+  if(s)s.innerHTML=`문제 채점: <b class="o">O ${o}</b> · <b class="x">X ${x}</b> · 안 함 ${n-o-x} <span>(문제 오른쪽 O/X 버튼, 다시 누르면 취소)</span>`;
+}
+docEl.addEventListener("click",e=>{
+  const b=e.target.closest(".ox button");if(!b)return;e.stopPropagation();
+  const el=b.closest(".qx"),k=el.dataset.ox,v=b.dataset.ox;
+  if(OX[k]===v)delete OX[k];else OX[k]=v;
+  store.set(OXK,JSON.stringify(OX));paintOX(docEl);
+});
 boot().catch(err=>{$("#load").textContent="노트를 불러오지 못했어요: "+err.message});
 }
 </script>
