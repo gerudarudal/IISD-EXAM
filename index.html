@@ -131,6 +131,29 @@ body.en blockquote.ko-block.peek::before{content:"번역"}
 .hljs-title,.hljs-title\.function_,.hljs-title\.class_{color:light-dark(#1d4ed8,#8ab4ff)}
 .hljs-meta{color:light-dark(#be185d,#f39ac6)}
 .hljs-params{color:inherit}
+::highlight(hl-y){background-color:light-dark(#ffe066b0,#c9a20066)}
+::highlight(hl-g){background-color:light-dark(#8fe39ab0,#2e9d4a70)}
+::highlight(hl-p){background-color:light-dark(#ffb1cbb8,#d0336f70)}
+::highlight(hl-pvy){background-color:light-dark(#ffe06670,#c9a20044)}
+::highlight(hl-pvg){background-color:light-dark(#8fe39a70,#2e9d4a44)}
+::highlight(hl-pvp){background-color:light-dark(#ffb1cb78,#d0336f44)}
+::highlight(hl-pver){background-color:light-dark(#c9ccd4,#4a4d57);color:light-dark(#8a8f99,#9aa0ab)}
+mark.hlw{color:inherit;border-radius:2px}
+mark.hlw.y{background:light-dark(#ffe066b0,#c9a20066)}
+mark.hlw.g{background:light-dark(#8fe39ab0,#2e9d4a70)}
+mark.hlw.p{background:light-dark(#ffb1cbb8,#d0336f70)}
+body.pen #doc{touch-action:pan-y;-webkit-touch-callout:none;cursor:crosshair}
+main.wrap{padding-bottom:84px}
+#pen{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:15;display:flex;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:5px;box-shadow:0 6px 22px rgba(0,0,0,.16)}
+#pen button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--soft);font-size:19px;line-height:1;cursor:pointer;padding:0;display:grid;place-items:center}
+#pen .sw{display:none;gap:6px}
+body.pen #pen .sw{display:flex}
+#pen [data-pc=y]{background:#ffd43b}#pen [data-pc=g]{background:#69db7c}#pen [data-pc=p]{background:#f783ac}
+#pen .sw button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+#pentg[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#penhint{display:none;font-size:12.5px;line-height:1.4;color:var(--mute);max-width:240px;padding:0 6px 0 10px}
+#penhint.on{display:block}
+@media(max-width:600px){#pen button{width:40px;height:40px}#penhint{max-width:150px;font-size:12px}}
 @media(max-width:600px){.exam{display:none}.sbox{flex-basis:100%;max-width:none;margin-left:0}article h2{font-size:21px}table{font-size:13px}th,td{padding:6px 8px}}
 </style>
 </head>
@@ -202,6 +225,7 @@ function render(id,keep){
   if(location.hash!=="#part-"+id)history.replaceState(null,"","#part-"+id);
   store.set("iisd-part",String(id));
   if(!keep)scrollTo(0,0);
+  paintHL();
   spy();
 }
 function koMark(html){
@@ -326,7 +350,7 @@ function search(q){
   const doc=$("#doc");doc.className="res";
   doc.innerHTML=`<h1>“${esc(q)}” 검색 결과</h1><p class="cnt">${hits.length?hits.length+"개 섹션"+(hits.length===80?" (상위 80개)":""):"찾는 내용이 없어요. 영어 용어나 더 짧은 단어로 검색해 보세요."}</p>`+
     hits.map((s,i)=>`<button class="hit" style="--tc:${COL[s.p]}" data-i="${i}"><div class="w">${esc(P[s.p].title)}</div><div class="h">${hl(esc(s.h),ts)}</div><div class="s">${snip(s.t||s.h,ts)}</div></button>`).join("");
-  doc._hits=hits;doc._ts=ts;scrollTo(0,0);
+  doc._hits=hits;doc._ts=ts;scrollTo(0,0);paintHL();
 }
 function openHit(s,ts){
   $("#q").value="";$("#sbox").classList.remove("has");
@@ -341,6 +365,7 @@ function openHit(s,ts){
   if(h){let el=h.nextElementSibling;while(el&&!/^H[1-4]$/.test(el.tagName)){const mk=el.querySelector("mark");if(mk){target=mk;break}el=el.nextElementSibling}}
   else target=doc.querySelector("mark");
   if(target){target.scrollIntoView({block:"center"});(target.tagName==="MARK"?target.parentElement:target).classList.add("flash")}
+  paintHL();
 }
 
 function spy(){
@@ -383,6 +408,129 @@ $("#qx").addEventListener("click",()=>{$("#q").value="";$("#sbox").classList.rem
 document.addEventListener("keydown",e=>{if(e.key==="Escape")hidePop();if(e.key==="/"&&document.activeElement!==$("#q")){e.preventDefault();$("#q").focus()}});
 addEventListener("hashchange",()=>{const h=fromHash();if(h!==null&&h!==cur)render(h)});
 let raf;addEventListener("scroll",()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(spy)},{passive:true});
+// ---- 줄긋기 (pen highlights), saved per part in localStorage ----
+const HLK="iisd-hl-v1",hasHA=!!(window.CSS&&CSS.highlights&&window.Highlight),WORD=/[\p{L}\p{N}_]/u;
+let HL={};try{HL=JSON.parse(store.get(HLK)||"{}")||{}}catch(e){HL={}}
+let penC=store.get("iisd-penc")||"y",idx=null,drag=null,swallow=false,hintT;
+const docEl=$("#doc"),penOn=()=>document.body.classList.contains("pen");
+function hlIndex(){
+  const nodes=[],starts=[],map=new Map(),parts=[];let n=0;
+  const w=document.createTreeWalker(docEl,NodeFilter.SHOW_TEXT,{acceptNode:t=>t.parentElement.closest(".mmd,.cp,.nav,svg")?2:1});
+  while(w.nextNode()){const t=w.currentNode;nodes.push(t);starts.push(n);map.set(t,n);n+=t.nodeValue.length;parts.push(t.nodeValue)}
+  return idx={nodes,starts,map,text:parts.join(""),len:n};
+}
+function caretAt(x,y){
+  if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);if(p)return {n:p.offsetNode,o:p.offset}}
+  if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(x,y);if(r)return {n:r.startContainer,o:r.startOffset}}
+  return null;
+}
+function posAt(x,y){
+  const c=caretAt(x,y);if(!c||!docEl.contains(c.n))return null;
+  if(c.n.nodeType===3&&idx.map.has(c.n))return idx.map.get(c.n)+c.o;
+  const r=document.createRange();try{r.setStart(c.n,c.o)}catch(e){return null}
+  let lo=0,hi=idx.nodes.length;
+  while(lo<hi){const m=(lo+hi)>>1;if(r.comparePoint(idx.nodes[m],0)>=0)hi=m;else lo=m+1}
+  return lo<idx.nodes.length?idx.starts[lo]:idx.len;
+}
+function nodeAt(p,end){
+  const S=idx.starts;let lo=0,hi=S.length-1,a=0;
+  while(lo<=hi){const m=(lo+hi)>>1;if(end?S[m]<p:S[m]<=p){a=m;lo=m+1}else hi=m-1}
+  const t=idx.nodes[a];return [t,Math.min(p-S[a],t.nodeValue.length)];
+}
+function mkRange(s,e){const r=document.createRange(),[a,ao]=nodeAt(s,false),[b,bo]=nodeAt(e,true);r.setStart(a,ao);r.setEnd(b,bo);return r}
+function snap(a,b){
+  if(a>b)[a,b]=[b,a];const T=idx.text;
+  while(a>0&&WORD.test(T[a-1])&&WORD.test(T[a]||""))a--;
+  while(b<T.length&&b>0&&WORD.test(T[b])&&WORD.test(T[b-1]))b++;
+  while(a<b&&/\s/.test(T[a]))a++;while(b>a&&/\s/.test(T[b-1]))b--;
+  return [a,b];
+}
+function resolve(h){
+  const T=idx.text,L=h.t.length;if(T.substr(h.s,L)===h.t)return [h.s,h.s+L];
+  let best=-1,bd=1e12,i=T.indexOf(h.t);
+  while(i>=0){const d=Math.abs(i-h.s);if(d<bd){bd=d;best=i}i=T.indexOf(h.t,i+1)}
+  return best<0?null:[best,best+L];
+}
+function hlSave(){store.set(HLK,JSON.stringify(HL,(k,v)=>k==="_r"?undefined:v))}
+function wrapRange(s,e,c){
+  const segs=[];idx.nodes.forEach((t,i)=>{const st=idx.starts[i],a=Math.max(s-st,0),b=Math.min(e-st,t.nodeValue.length);if(a<b&&t.nodeValue.slice(a,b).trim())segs.push([t,a,b])});
+  for(const [t,a,b] of segs){let x=t;if(a>0)x=x.splitText(a);if(b-a<x.nodeValue.length)x.splitText(b-a);const m=document.createElement("mark");m.className="hlw "+c;x.replaceWith(m);m.append(x)}
+}
+function paintHL(){
+  if(hasHA)["hl-y","hl-g","hl-p"].forEach(k=>CSS.highlights.delete(k));
+  if(!P||docEl.classList.contains("res"))return;
+  if(!hasHA){const ms=docEl.querySelectorAll("mark.hlw");ms.forEach(m=>{const p=m.parentNode;m.replaceWith(...m.childNodes);p.normalize()})}
+  hlIndex();const list=HL[cur]||[],by={y:[],g:[],p:[]};
+  list.forEach(h=>{h._r=resolve(h);if(h._r&&by[h.c])by[h.c].push(h._r)});
+  if(hasHA){for(const k in by)if(by[k].length)CSS.highlights.set("hl-"+k,new Highlight(...by[k].map(([s,e])=>mkRange(s,e))))}
+  else{for(const k in by)for(const [s,e] of by[k]){wrapRange(s,e,k);hlIndex()}}
+}
+function preview(){
+  if(!hasHA||!drag)return;["hl-pvy","hl-pvg","hl-pvp","hl-pver"].forEach(k=>CSS.highlights.delete(k));
+  if(drag.a==null||drag.b==null)return;const [s,e]=snap(drag.a,drag.b);
+  if(e>s)CSS.highlights.set("hl-pv"+penC,new Highlight(mkRange(s,e)));
+}
+function clearPreview(){if(hasHA)["hl-pvy","hl-pvg","hl-pvp","hl-pver"].forEach(k=>CSS.highlights.delete(k))}
+function hint(msg,ms){const h=$("#penhint");h.textContent=msg;h.classList.add("on");clearTimeout(hintT);hintT=setTimeout(()=>h.classList.remove("on"),ms||3500)}
+function penUI(){
+  document.querySelectorAll("#pen [data-pc]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.pc===penC)));
+  $("#pentg").setAttribute("aria-pressed",String(penOn()));
+}
+function setPen(on){
+  document.body.classList.toggle("pen",on);penUI();
+  if(on)hint(matchMedia("(pointer:coarse)").matches?"손가락: 가로로 쓱 긋기 (세로는 스크롤) · 펜슬: 자유롭게 · 칠한 곳 탭하면 지워져요":"드래그해서 칠하기 · 칠한 곳 클릭하면 지워져요",6000);
+  else $("#penhint").classList.remove("on");
+}
+docEl.addEventListener("pointerdown",e=>{
+  if(!penOn()||docEl.classList.contains("res")||!e.isPrimary)return;
+  if(e.pointerType==="mouse"&&e.button!==0)return;
+  if(e.target.closest(".nav,.cp"))return;
+  hlIndex();const p=posAt(e.clientX,e.clientY);
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:p,b:p,moved:false,raf:0};
+  if(e.pointerType==="mouse")e.preventDefault();
+});
+docEl.addEventListener("pointermove",e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return;
+  drag.moved=true;const x=e.clientX,y=e.clientY;
+  cancelAnimationFrame(drag.raf);drag.raf=requestAnimationFrame(()=>{if(!drag)return;const p=posAt(x,y);if(p!=null){if(drag.a==null)drag.a=p;drag.b=p}preview()});
+});
+function endDrag(e,cancel){
+  if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;cancelAnimationFrame(d.raf);clearPreview();
+  if(cancel)return;
+  if(d.moved){const p=posAt(e.clientX,e.clientY);if(p!=null){if(d.a==null)d.a=p;d.b=p}}
+  if(d.a==null||d.b==null)return;
+  const list=HL[cur]||(HL[cur]=[]);
+  if(d.moved){
+    const [s,t]=snap(d.a,d.b);if(t<=s)return;
+    if(penC==="er"){const before=list.length;HL[cur]=list.filter(h=>!(h._r&&h._r[0]<t&&h._r[1]>s));if(HL[cur].length<before)hint("지웠어요",1500)}
+    else{HL[cur]=list.filter(h=>!(h.c===penC&&h._r&&h._r[0]>=s&&h._r[1]<=t));HL[cur].push({s,c:penC,t:idx.text.slice(s,t)})}
+  }else{
+    const p=d.a,hit=list.find(h=>h._r&&h._r[0]<=p&&p<h._r[1]);if(!hit)return;
+    HL[cur]=list.filter(h=>h!==hit);hint("지웠어요",1500);
+  }
+  if(!HL[cur].length)delete HL[cur];
+  swallow=true;setTimeout(()=>swallow=false,400);
+  hlSave();paintHL();
+}
+docEl.addEventListener("pointerup",e=>endDrag(e,false));
+docEl.addEventListener("pointercancel",e=>endDrag(e,true));
+const stylus=e=>[...e.touches].some(t=>t.touchType==="stylus");
+["touchstart","touchmove"].forEach(ev=>docEl.addEventListener(ev,e=>{if(penOn()&&stylus(e))e.preventDefault()},{passive:false}));
+docEl.addEventListener("selectstart",e=>{if(penOn())e.preventDefault()});
+document.addEventListener("click",e=>{if(swallow&&docEl.contains(e.target)){swallow=false;e.preventDefault();e.stopPropagation()}},true);
+const penBar=document.createElement("div");penBar.id="pen";penBar.setAttribute("role","toolbar");penBar.setAttribute("aria-label","줄긋기");
+penBar.innerHTML=`<span id="penhint"></span><span class="sw"><button data-pc="y" aria-label="노랑 형광펜"></button><button data-pc="g" aria-label="초록 형광펜"></button><button data-pc="p" aria-label="분홍 형광펜"></button><button data-pc="er" aria-label="지우개">⌫</button><button data-pc="clr" aria-label="이 파트 줄 모두 지우기">🗑</button></span><button id="pentg" aria-pressed="false" aria-label="줄긋기 켜기/끄기" title="줄긋기">✏️</button>`;
+document.body.append(penBar);
+penBar.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.id==="pentg"){setPen(!penOn());return}
+  const c=b.dataset.pc;
+  if(c==="clr"){const n=(HL[cur]||[]).length;if(!n){hint("이 파트엔 그은 줄이 없어요",2000);return}
+    if(confirm(`이 파트에서 그은 줄 ${n}개를 모두 지울까요? 되돌릴 수 없어요.`)){delete HL[cur];hlSave();paintHL()}return}
+  penC=c;store.set("iisd-penc",c);penUI();hint(c==="er"?"지우개: 지울 곳 위로 긋기":"색 바꿨어요",1500);
+});
+penUI();
 boot().catch(err=>{$("#load").textContent="노트를 불러오지 못했어요: "+err.message});
 }
 </script>
