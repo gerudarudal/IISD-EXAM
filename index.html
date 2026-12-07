@@ -61,7 +61,7 @@ code{font:14px/1.5 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;backgr
 .pre{position:relative;margin:14px 0}
 pre{overflow-x:auto;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0}
 pre code{background:none;padding:0;font-size:13.5px;overflow-wrap:normal;white-space:pre}
-.cp{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:var(--paper);border-radius:8px;font-size:13px;padding:4px 10px;cursor:pointer;min-height:32px}
+.cp{position:absolute;top:6px;right:6px;z-index:1;border:1px solid var(--line);background:var(--paper);border-radius:8px;font-size:13px;padding:4px 10px;cursor:pointer;min-height:32px}
 .scroll{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:10px}
 table{border-collapse:collapse;width:100%;font-size:14.5px}
 th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -112,6 +112,25 @@ body.en blockquote.ko-block.peek::before{content:"해석"}
 #pop b{font-size:16px}
 #pop .k{color:var(--c);font-weight:600;margin:2px 0 6px}
 #pop button{margin-top:8px;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:4px 10px;min-height:34px;cursor:pointer;font-size:13px}
+.anno{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(190px,1fr);background:var(--code);border:1px solid var(--line);border-radius:10px;padding:10px 0;overflow-x:auto;font-size:13.5px}
+.anno .c{font:13px/1.55 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:3px 12px 3px 14px;background:none;border-radius:0;overflow-wrap:normal}
+.anno .e{padding:3px 12px;line-height:1.5;color:var(--ink);font-size:13.5px;border-left:2px solid var(--line)}
+.anno .e:not(:empty){border-left-color:var(--c);background:light-dark(#ffffffb0,#ffffff08)}
+.anno .r.on .c,.anno .r.on .e{background:var(--mark)}
+.anno .r{display:contents}
+.anno .r>*{border-top:1px solid transparent}
+.anno .r.has>*{border-top-color:light-dark(#e6e8ee,#262830)}
+.anno .r.has:first-child>*{border-top-color:transparent}
+.anno-h{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute);padding:0 2px 6px;min-height:30px;align-items:center}
+.pre:has(.anno) .cp{top:-2px;min-height:26px;padding:1px 10px;font-size:12px}
+@media(max-width:760px){.anno{grid-template-columns:minmax(0,1fr)}.anno .c{overflow-x:auto}.anno .e{border-left:0;padding:0 14px 6px 30px;font-size:13px;color:var(--mute)}.anno .e:not(:empty)::before{content:"↳ ";color:var(--c)}.anno .e:empty{display:none}.anno .e:not(:empty){background:none}}
+.hljs-keyword,.hljs-built_in,.hljs-literal{color:light-dark(#7c3aed,#c4a5ff)}
+.hljs-string{color:light-dark(#0f7b3f,#8fd4a5)}
+.hljs-comment{color:light-dark(#8a8f99,#7d828d);font-style:italic}
+.hljs-number{color:light-dark(#b45309,#f0b46a)}
+.hljs-title,.hljs-title\.function_,.hljs-title\.class_{color:light-dark(#1d4ed8,#8ab4ff)}
+.hljs-meta{color:light-dark(#be185d,#f39ac6)}
+.hljs-params{color:inherit}
 @media(max-width:600px){.exam{display:none}.sbox{flex-basis:100%;max-width:none;margin-left:0}article h2{font-size:21px}table{font-size:13px}th,td{padding:6px 8px}}
 </style>
 </head>
@@ -135,6 +154,7 @@ body.en blockquote.ko-block.peek::before{content:"해석"}
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script>
 {
 const COL=["#55606e","#2f6fed","#0a8a8a","#e0482f","#7a4cd8","#c07f00","#2e7d32"];
@@ -170,7 +190,7 @@ function render(id,keep){
   const doc=$("#doc");doc.className="";
   doc.innerHTML=html+navHtml(id);
   doc.querySelectorAll("table").forEach(t=>{const w=document.createElement("div");w.className="scroll";t.before(w);w.append(t)});
-  doc.querySelectorAll("pre").forEach(pr=>{if(pr.querySelector("code.language-mermaid"))return;const w=document.createElement("div");w.className="pre";pr.before(w);w.append(pr);const b=document.createElement("button");b.className="cp";b.textContent="복사";w.append(b)});
+  doc.querySelectorAll("pre").forEach(pr=>{if(pr.querySelector("code.language-mermaid"))return;const w=document.createElement("div");w.className="pre";pr.before(w);w.append(pr);const b=document.createElement("button");b.className="cp";b.textContent="복사";w.append(b);codeView(pr,w)});
   doc.querySelectorAll("a[href]").forEach(a=>{const h=a.getAttribute("href");const m=h.match(/^(\d)_[^/]*\.md$/);
     if(m){a.setAttribute("href","#part-"+m[1])}
     else if(!/^https?:/.test(h)){const s=document.createElement("span");s.textContent=a.textContent;a.replaceWith(s)}});
@@ -186,6 +206,27 @@ function render(id,keep){
 }
 function koMark(html){
   return html.split(/(<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>)/).map((seg,i)=>i%2?seg:seg.replace(/〔/g,'<span class="ko">').replace(/〕/g,"</span>")).join("");
+}
+const SEP="  #> ";
+function hlLine(t,lang){
+  if(!window.hljs||!lang||!hljs.getLanguage(lang))return esc(t);
+  try{return hljs.highlight(t,{language:lang,ignoreIllegals:true}).value}catch(e){return esc(t)}
+}
+function codeView(pr,w){
+  const c=pr.querySelector("code");if(!c)return;
+  const m=(c.className||"").match(/language-(\w+)/);let lang=m?m[1]:"";if(lang==="py")lang="python";
+  const src=c.textContent.replace(/\n$/,"");
+  if(!src.includes(SEP.trim()+" ")){ // no annotations: just colour it
+    if(window.hljs&&lang&&hljs.getLanguage(lang)){c.innerHTML=hljs.highlight(src,{language:lang,ignoreIllegals:true}).value}
+    return;
+  }
+  const lines=src.split("\n").map(l=>{const i=l.indexOf(SEP);return i<0?[l,""]:[l.slice(0,i).replace(/\s+$/,""),l.slice(i+SEP.length).trim()]});
+  w.dataset.copy=lines.map(x=>x[0]).join("\n");
+  const g=document.createElement("div");g.className="anno";
+  g.innerHTML=lines.map(([code,ex])=>`<div class="r${ex?" has":""}"><code class="c">${hlLine(code,lang)||" "}</code><div class="e">${esc(ex)}</div></div>`).join("");
+  const n=lines.filter(x=>x[1]).length;
+  const h=document.createElement("div");h.className="anno-h";h.innerHTML=`<span>코드 · 줄별 해설 ${n}줄</span><span></span>`;
+  pr.replaceWith(h,g);
 }
 function enhance(doc){
   doc.querySelectorAll("blockquote").forEach(b=>{
@@ -330,7 +371,8 @@ document.addEventListener("click",e=>{
   const t=e.target.closest(".tab");if(t){$("#q").value="";$("#sbox").classList.remove("has");render(+t.dataset.p);return}
   const g=e.target.closest("[data-go]");if(g){render(+g.dataset.go);return}
   const hit=e.target.closest(".hit");if(hit){const d=$("#doc");openHit(d._hits[+hit.dataset.i],d._ts);return}
-  const cp=e.target.closest(".cp");if(cp){const code=cp.parentElement.querySelector("code");navigator.clipboard.writeText(code.textContent).then(()=>{cp.textContent="복사됨";setTimeout(()=>cp.textContent="복사",1400)},()=>{cp.textContent="복사 안 됨"});return}
+  const r=e.target.closest(".anno .r");if(r){r.classList.toggle("on");return}
+  const cp=e.target.closest(".cp");if(cp){const pw=cp.parentElement;navigator.clipboard.writeText(pw.dataset.copy!=null?pw.dataset.copy:pw.querySelector("code").textContent).then(()=>{cp.textContent="복사됨";setTimeout(()=>cp.textContent="복사",1400)},()=>{cp.textContent="복사 안 됨"});return}
   const a=e.target.closest("#toc a[data-h]");if(a){e.preventDefault();const h=document.getElementById(a.dataset.h);if(h){h.scrollIntoView({block:"start"});if(innerWidth<960)a.closest("details").open=false}return}
   const pl=e.target.closest('a[href^="#part-"]');if(pl){e.preventDefault();render(+pl.getAttribute("href").slice(6))}
 });
